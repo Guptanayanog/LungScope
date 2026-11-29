@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ai-service/.venv/
+ai-service/venv/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+ai-service/.env
+
+# Build outputs
+frontend/dist/
+backend/dist/
+coverage/
+.pytest_cache/
+backend/.cache/
+
+# Private runtime storage & model weights
+backend/storage/private_uploads/*
+!backend/storage/private_uploads/.gitkeep
+backend/storage/private_reports/*
+!backend/storage/private_reports/.gitkeep
+ai-service/weights/*.pth
+ai-service/weights/*.pt
+ai-service/weights/*.onnx
+!ai-service/weights/.gitkeep
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: lungscope-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: lungscope_ai
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: lungscope-ai-service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: 8000
+      MODEL_WEIGHTS_PATH: /app/weights/densenet121_chestxray.pth
+      ALLOW_DEMO_MODE: ${ALLOW_DEMO_MODE:-false}
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-change-me-in-production}
+      MAX_CONCURRENT_INFERENCES: 4
+      INFERENCE_TIMEOUT_SECONDS: 30
+    volumes:
+      - ./ai-service/weights:/app/weights
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lungscope-backend
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/lungscope_ai
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-replace-with-strong-32-char-secret-key}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-replace-with-strong-32-char-refresh-key}
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-change-me-in-production}
+      FRONTEND_URL: http://localhost:5173
+      STORAGE_PROVIDER: local
+    volumes:
+      - backend_storage:/app/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: lungscope-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  mongodb_data:
+  backend_storage:
